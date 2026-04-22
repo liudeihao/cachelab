@@ -28,7 +28,8 @@ type Generator struct {
 	readRatio float64
 }
 
-// NewGenerator 构造生成器。readRatio 为每次操作是 Get 的概率，范围 (0,1]。
+// NewGenerator 构造生成器。readRatio 为每次操作是 Get 的概率，范围 [0,1]：
+// 0 表示纯写（仅 Set），1 表示纯读（仅 Get），之间为伯努利混合。
 func NewGenerator(cfg Config, readRatio float64) (*Generator, error) {
 	cc := cfg
 	if cc.Kind == Zipf && cc.ZipfS == 0 {
@@ -37,8 +38,8 @@ func NewGenerator(cfg Config, readRatio float64) (*Generator, error) {
 	if err := cc.Validate(); err != nil {
 		return nil, err
 	}
-	if readRatio <= 0 || readRatio > 1 {
-		return nil, fmt.Errorf("workload: readRatio 须在 (0,1] 内，得到 %v", readRatio)
+	if readRatio < 0 || readRatio > 1 {
+		return nil, fmt.Errorf("workload: readRatio 须在 [0,1] 内，得到 %v", readRatio)
 	}
 	rng := rand.New(rand.NewSource(cc.Seed))
 	g := &Generator{cfg: cc, rng: rng, readRatio: readRatio}
@@ -76,9 +77,18 @@ func NewGenerator(cfg Config, readRatio float64) (*Generator, error) {
 func (g *Generator) Next(i int64) Op {
 	g.opIdx = i
 	k := g.nextKey()
-	kind := OpSet
-	if g.rng.Float64() < g.readRatio {
+	var kind OpKind
+	switch {
+	case g.readRatio >= 1:
 		kind = OpGet
+	case g.readRatio <= 0:
+		kind = OpSet
+	default:
+		if g.rng.Float64() < g.readRatio {
+			kind = OpGet
+		} else {
+			kind = OpSet
+		}
 	}
 	return Op{Kind: kind, Key: k}
 }

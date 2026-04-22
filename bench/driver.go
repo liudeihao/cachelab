@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cachespec/cachelab/cache"
 	"github.com/cachespec/cachelab/workload"
 )
 
@@ -32,14 +31,11 @@ func (c RunConfig) Validate() error {
 	if c.WarmupOps < 0 {
 		return fmt.Errorf("bench: WarmupOps 必须大于等于 0")
 	}
-	if c.ReadRatio <= 0 || c.ReadRatio > 1 {
-		return fmt.Errorf("bench: ReadRatio 须在 (0,1] 内")
+	if c.ReadRatio < 0 || c.ReadRatio > 1 {
+		return fmt.Errorf("bench: ReadRatio 须在 [0,1] 内")
 	}
 	return nil
 }
-
-// IntCacheFactory 按给定容量构造 cache.Cache[int64, struct{}]。
-type IntCacheFactory func(capacity int) cache.Cache[int64, struct{}]
 
 // Run 将负载施加到缓存并返回统计。
 //
@@ -49,7 +45,7 @@ type IntCacheFactory func(capacity int) cache.Cache[int64, struct{}]
 //     预热与测量的操作数按 worker 均分（余数摊到前几个 worker）。此时全局访问交错，
 //     命中率是「争用 + 多流 Zipf」下的统计量，一般不再与单线程序列逐位等价。
 //     Burst 模式下相位以各 worker 本地序计数，而非全局一条时间线。
-func Run(wcfg workload.Config, rcfg RunConfig, factory IntCacheFactory) (Result, error) {
+func Run(wcfg workload.Config, rcfg RunConfig, factory IntCacheProvider) (Result, error) {
 	if err := rcfg.Validate(); err != nil {
 		return Result{}, err
 	}
@@ -96,12 +92,12 @@ func splitTotal(total int64, parts int) []int64 {
 	return out
 }
 
-func runSequential(wcfg workload.Config, rcfg RunConfig, factory IntCacheFactory) (Result, error) {
+func runSequential(wcfg workload.Config, rcfg RunConfig, factory IntCacheProvider) (Result, error) {
 	gen, err := workload.NewGenerator(wcfg, rcfg.ReadRatio)
 	if err != nil {
 		return Result{}, err
 	}
-	c := factory(rcfg.Capacity)
+	c := factory(rcfg.Capacity, wcfg.Seed)
 
 	var wh, wm int64
 	var h, m int64
@@ -149,8 +145,8 @@ func runSequential(wcfg workload.Config, rcfg RunConfig, factory IntCacheFactory
 	return finalizeResult(1, rcfg.WarmupOps, wcfg.Ops, wh, wm, h, m, gets, sets, elapsed), nil
 }
 
-func runConcurrent(wcfg workload.Config, rcfg RunConfig, factory IntCacheFactory, workers int) (Result, error) {
-	c := factory(rcfg.Capacity)
+func runConcurrent(wcfg workload.Config, rcfg RunConfig, factory IntCacheProvider, workers int) (Result, error) {
+	c := factory(rcfg.Capacity, wcfg.Seed)
 	gens := make([]*workload.Generator, workers)
 	for w := 0; w < workers; w++ {
 		wc := wcfg
