@@ -1,6 +1,8 @@
 /bin/
+bin/
 cachelab.exe
 *.exe
 *.test
 *.out
 vendor/
+results/

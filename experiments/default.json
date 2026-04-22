@@ -1,0 +1,28 @@
+{
+  "runs": [
+    {
+      "name": "zipf-w1-lru",
+      "args": ["-workload", "zipf", "-cache", "lru", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    },
+    {
+      "name": "zipf-w1-fifo",
+      "args": ["-workload", "zipf", "-cache", "fifo", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    },
+    {
+      "name": "zipf-w1-clock",
+      "args": ["-workload", "zipf", "-cache", "clock", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    },
+    {
+      "name": "zipf-w1-random",
+      "args": ["-workload", "zipf", "-cache", "random", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    },
+    {
+      "name": "uniform-w1-lru",
+      "args": ["-workload", "uniform", "-cache", "lru", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    },
+    {
+      "name": "burst-w1-lru",
+      "args": ["-workload", "burst", "-cache", "lru", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    }
+  ]
+}

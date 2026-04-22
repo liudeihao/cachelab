@@ -1,6 +1,8 @@
 # cachelab
 
-体量很小的 **Go 内存缓存压测与学习** 工具：在统一的 `Cache` 接口后接入**你自己的实现**，用 **uniform / Zipf / burst** 等合成负载观察命中率、吞吐与延迟；内置 **LRU**、**随机淘汰** 作为参考实现。
+体量很小的 **Go 内存缓存压测与学习** 工具：在统一的 `Cache` 接口后接入**你自己的实现**，用 **uniform / Zipf / burst** 等合成负载观察命中率、吞吐与延迟。
+
+**内置参考实现（均在 `impl` 中注册）：** `lru`、`fifo`、`clock`（CLOCK 二次机会）、`random`（随机淘汰）。
 
 默认按 **GOMAXPROCS 路数的 goroutine** 对**同一缓存实例**并发 `Get`/`Set`，以覆盖多核争用；若需要与论文或单线程轨迹逐位对齐，请使用 **`-workers 1`**。
 
@@ -8,14 +10,32 @@
 
 ```bash
 go run ./cmd/cachelab -workload zipf -cache lru
-go run ./cmd/cachelab -workload zipf -cache random -json
+go run ./cmd/cachelab -workload zipf -cache fifo -json
 # 单 goroutine、严格顺序回放（命中率可复现）
-go run ./cmd/cachelab -workers 1 -workload zipf -cache lru
-# 纯写（read=0），例如抖动 / 驱逐压力
+go run ./cmd/cachelab -workers 1 -workload zipf -cache clock
+# 纯写（read=0）
 go run ./cmd/cachelab -read 0 -workload uniform -cache lru
 ```
 
 选项说明见：`go run ./cmd/cachelab -h`。
+
+## 批量实验（固化跑批）
+
+1. 编辑 **`experiments/default.json`**：每项 `name` + `args`（`args` 会原样传给 `cachelab`，建议带 **`-json`**）。
+2. 在仓库根目录：
+
+```bash
+# 有 GNU Make（如 Git Bash）：
+make experiments
+
+# 无 make：先编译再跑批（Windows 推荐显式 .exe）
+go build -o bin/cachelab.exe ./cmd/cachelab
+go run ./cmd/expbatch -bin bin/cachelab.exe -config experiments/default.json -out results
+```
+
+结果：每条实验一个 `results/<name>.json`，汇总 **`results/summary.json`**。`expbatch` 说明见 `go run ./cmd/expbatch -h`。
+
+说明：在部分 Windows 环境下，`go build -o bin/cachelab` 可能生成**无 `.exe` 后缀**的可执行文件；`expbatch` 会回退为 **`go run ./cmd/cachelab`**（较慢但可用）。推荐 Makefile 在 Windows 上使用 **`bin/cachelab.exe`**（见仓库 `Makefile`）。
 
 ## 接入你的缓存
 
@@ -30,7 +50,7 @@ type Cache[K comparable, V any] interface {
 
 ```go
 provider := func(capacity int, seed int64) cache.Cache[int64, struct{}] {
-	return mypkg.NewMyCache(capacity, seed) // 不需要 seed 可忽略
+	return mypkg.NewMyCache(capacity, seed)
 }
 res, err := bench.Run(wcfg, rcfg, provider)
 ```
@@ -44,7 +64,7 @@ import _ "github.com/cachespec/cachelab/impl"
 p, err := bench.IntCacheProviderByName("lru")
 ```
 
-内置的 `lru`、`random` 已在 `impl` 包中注册；新增算法可放在独立包内注册，**不必**再改 `cmd/cachelab` 的 switch。
+新增算法可放在独立包内注册，**不必**再改 `cmd/cachelab`。
 
 ## 目录说明
 
@@ -53,6 +73,8 @@ p, err := bench.IntCacheProviderByName("lru")
 - `bench/` — 驱动、指标、注册表（顺序 / 并发两种模式）
 - `impl/` — 教学向参考实现
 - `cmd/cachelab` — 命令行
+- `cmd/expbatch` — 批量跑配置
+- `experiments/` — 默认实验列表 JSON
 
 ## 行为说明
 
@@ -62,7 +84,7 @@ p, err := bench.IntCacheProviderByName("lru")
 
 ## 设计取舍（并发、值类型、吞吐）
 
-- **并发与锁**：参考实现 `LRU` / `RandomEvict` 使用**单把互斥锁**保护结构，在 `workers` 较大时，QPS 往往受**锁争用**限制多于算法本身。若主要想对比「高并发吞吐」，可另实现**分片（sharding）**或细粒度锁的变体，并通过同一 `IntCacheProvider` 注入。
+- **并发与锁**：参考实现普遍使用**单把互斥锁**保护结构，在 `workers` 较大时，QPS 往往受**锁争用**限制多于算法本身。若主要想对比「高并发吞吐」，可另实现**分片（sharding）**或细粒度锁的变体，并通过同一 `IntCacheProvider` 注入。
 - **值类型 `struct{}`**：当前框架以**条目数（定容条数）**建模驱逐，与 `Cache[int64, struct{}]` 对应；若需模拟 **按字节预算**、不等大 value、代价敏感淘汰，可扩展为带权 value 或单独一层「逻辑字节」接口，属于后续增强方向。
 
 ## 模块路径
