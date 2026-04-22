@@ -1,63 +1,54 @@
 # cachelab
 
-体量很小的 **Go 内存缓存压测与学习** 工具：在统一的 `Cache` 接口后接入**你自己的实现**，用 **uniform / Zipf / burst** 等合成负载观察命中率、吞吐与延迟。
+这是一个 **playground（实验场）**：开发者在本仓库里**实现自己的缓存**，用统一的负载与指标**验证想法**（命中率、吞吐、不同淘汰策略对比等）。代码按包划分（`cache` / `workload` / `bench`…）只是为了结构清晰，**并不要求**你把本项目当成对外发布的 Go 库来依赖；默认用法就是：**克隆 → 在 `playground/` 里写代码 → 跑 `cmd/cachelab` 或批量实验**。
 
-**本仓库自带的教学示例**在目录 **`examples/`**（包名 `examples`），并在 `init` 中注册了：`lru`、`fifo`、`clock`（CLOCK 二次机会）、`random`（随机淘汰）。
+**仓库自带的教学对照实现**在 **`examples/`**（包名 `examples`），`init` 里注册了：`lru`、`fifo`、`clock`、`random`，方便你对照学习，**不是你的作业区**。
 
-默认按 **GOMAXPROCS 路数的 goroutine** 对**同一缓存实例**并发 `Get`/`Set`，以覆盖多核争用；若需要与论文或单线程轨迹逐位对齐，请使用 **`-workers 1`**。
+默认按 **GOMAXPROCS 路数的 goroutine** 对**同一缓存实例**并发 `Get`/`Set`；若要与单线程轨迹逐位对齐，请使用 **`-workers 1`**。
 
 ## 快速开始
 
 ```bash
 go run ./cmd/cachelab -workload zipf -cache lru
 go run ./cmd/cachelab -workload zipf -cache fifo -json
-# 单 goroutine、严格顺序回放（命中率可复现）
 go run ./cmd/cachelab -workers 1 -workload zipf -cache clock
-# 纯写（read=0）
 go run ./cmd/cachelab -read 0 -workload uniform -cache lru
 ```
 
-选项说明见：`go run ./cmd/cachelab -h`。
+选项说明：`go run ./cmd/cachelab -h`。
 
-## 用户自己的实现应该写在哪？
+## 我的缓存写在哪？（本仓库内）
 
-**不要**混进 `examples/`：`examples/` 只放本仓库维护的**官方示例**，方便读者对照与跑批。
+1. 在 **`playground/` 下新建子目录**，例如 `playground/mylru`，包名自定（如 `package mylru`）。
+2. 实现 `cache.Cache[int64, struct{}]`，在 **`init()`** 里调用 `bench.RegisterIntCache("mylru", func(cap int, seed int64) cache.Cache[int64, struct{}] { return New(...) })`。
+3. 打开 **`cmd/cachelab/main.go`**，增加空白导入（路径与 module 一致，见 `go.mod` 第一行），例如：
+   ```go
+   _ "github.com/cachespec/cachelab/playground/mylru"
+   ```
+4. 运行：`go run ./cmd/cachelab -cache mylru -workload zipf`。
 
-推荐做法：
-
-1. **独立模块（最常见）**  
-   在你自己的仓库/目录里建包，例如 `github.com/you/mycache`，实现 `cache.Cache[int64, struct{}]`，在包的 `init` 里调用 `bench.RegisterIntCache("mine", provider)`。  
-   你的 `main` 或 `cmd/cachelab` 的定制入口里：  
-   `import _ "github.com/you/mycache"`  
-   然后 `-cache mine` 即可。
-
-2. **fork 本仓库做实验**  
-   在仓库根下新建**你自己的包路径**，例如 `contrib/mycache/`（包名如 `mycache`），同样用 `RegisterIntCache` 注册；在 `cmd/cachelab/main.go` 里增加一行空白导入 `_ "github.com/cachespec/cachelab/contrib/mycache"`（或你把 module 改成自己的前缀后替换 import）。  
-   这样与 `examples/` 在目录上分离，语义清晰。
-
-作为库使用时，也可以**不注册**，直接构造 `bench.IntCacheProvider` 传给 `bench.Run`（见下节）。
+不想走 CLI 时，也可以在任意 `main` 或测试里直接构造 `bench.IntCacheProvider` 调用 `bench.Run`（见下文）。
 
 ## 批量实验（固化跑批）
 
-1. 编辑 **`experiments/default.json`**：每项 `name` + `args`（`args` 会原样传给 `cachelab`，建议带 `-json`）。
+1. 编辑 **`experiments/default.json`**：每项 `name` + `args`（建议带 `-json`）。
 2. 在仓库根目录：
 
 ```bash
-# 有 GNU Make（如 Git Bash）：
 make experiments
 
-# 无 make：先编译再跑批（Windows 推荐显式 .exe）
+# 无 make 时
 go build -o bin/cachelab.exe ./cmd/cachelab
 go run ./cmd/expbatch -bin bin/cachelab.exe -config experiments/default.json -out results
 ```
 
-结果：每条实验一个 `results/<name>.json`，汇总 **`results/summary.json`**。`expbatch` 说明见 `go run ./cmd/expbatch -h`。
+每条实验输出 `results/<name>.json`，汇总见 **`results/summary.json`**。`expbatch`：`go run ./cmd/expbatch -h`。
 
-说明：在部分 Windows 环境下，`go build -o bin/cachelab` 可能生成**无 `.exe` 后缀**的可执行文件；`expbatch` 会回退为 **`go run ./cmd/cachelab`**（较慢但可用）。推荐 Makefile 在 Windows 上使用 **`bin/cachelab.exe`**（见仓库 `Makefile`）。
+Windows 上若 `go build -o bin/cachelab` 得到无 `.exe` 后缀的文件，`expbatch` 可能回退为 `go run ./cmd/cachelab`；推荐用 **`bin/cachelab.exe`**（见 `Makefile`）。
 
-## 接入你的缓存（API）
+## 接口与编程式调用
 
-实现 `cache.Cache[int64, struct{}]`（`Get`/`Set` **须并发安全**），实现 `bench.IntCacheProvider` 并交给 `bench.Run`：
+实现 `cache.Cache[int64, struct{}]`（`Get`/`Set` **须并发安全**），再交给 `bench.Run`：
 
 ```go
 type Cache[K comparable, V any] interface {
@@ -68,43 +59,43 @@ type Cache[K comparable, V any] interface {
 
 ```go
 provider := func(capacity int, seed int64) cache.Cache[int64, struct{}] {
-	return mypkg.NewMyCache(capacity, seed)
+	return NewMyCache(capacity, seed)
 }
 res, err := bench.Run(wcfg, rcfg, provider)
 ```
 
-### 按名注册（类似 database/sql）
+### 按名注册（给 `-cache` 用）
 
-在包的 `init` 中调用 `bench.RegisterIntCache("名称", provider)`，主程序侧对该包**空白导入**即可参与注册，例如（加载本仓库自带示例）：
+在包的 `init` 里 `bench.RegisterIntCache("名称", provider)`。本仓库默认已在 `cmd/cachelab` 里空白导入了 **`examples`**，所以内置名字可直接用：
 
 ```go
 import _ "github.com/cachespec/cachelab/examples"
-p, err := bench.IntCacheProviderByName("lru")
 ```
 
-你自己的实现放在**你的包**里注册即可，**不必**修改 `cmd/cachelab` 的 switch（已无 switch，全靠注册表）。
+你自己的实现放在 **`playground/子目录`** 并同样空白导入即可，无需再写一大段 switch。
 
 ## 目录说明
 
 - `cache/` — 接口契约
-- `workload/` — 可复现的键/操作流
-- `bench/` — 驱动、指标、注册表（顺序 / 并发两种模式）
-- `examples/` — **本仓库提供的**教学向参考实现（非用户作业区）
+- `workload/` — 合成负载
+- `bench/` — 驱动、指标、`RegisterIntCache`
+- `examples/` — 仓库维护的对照实现（勿混入个人实验）
+- `playground/` — **你的实验代码**（子包 + 注册）
 - `cmd/cachelab` — 命令行
 - `cmd/expbatch` — 批量跑配置
-- `experiments/` — 默认实验列表 JSON
+- `experiments/` — 实验列表 JSON
 
 ## 行为说明
 
-- **Zipf** 会按 `keyspace` 建一张累积分布表；键空间极大时内存占用明显，适合中小规模实验。
-- **命中率**只统计**正式测量阶段**的 Get；预热单独给出计数。**`read=0`** 时为纯写负载，测量阶段无 Get，命中率分母为 0 时命中率为 0。
-- **Workers**：`0` → `runtime.GOMAXPROCS(0)`；`1` → 单 goroutine 全局一条操作序列；`>1` → 多 worker 共享缓存，每 worker 使用派生 `Seed` 的独立随机流，全局访问交错，命中率一般不再与 `-workers 1` 逐位相同。Burst 在并发模式下按**各 worker 本地序号**切换相位。
+- **Zipf** 会按 `keyspace` 建累积分布表；键空间极大时内存占用高。
+- **命中率**只统计正式测量阶段的 Get；预热单独报告。**`read=0`** 为纯写，测量阶段无 Get 时命中率为 0。
+- **Workers**：`0` → `GOMAXPROCS`；`1` → 单 goroutine 严格序列；`>1` → 多 worker 共享缓存、独立随机流，命中率一般不再与 `-workers 1` 逐位相同。Burst 在并发下按各 worker 本地序号切换相位。
 
-## 设计取舍（并发、值类型、吞吐）
+## 设计取舍
 
-- **并发与锁**：参考实现普遍使用**单把互斥锁**保护结构，在 `workers` 较大时，QPS 往往受**锁争用**限制多于算法本身。若主要想对比「高并发吞吐」，可另实现**分片（sharding）**或细粒度锁的变体，并通过同一 `IntCacheProvider` 注入。
-- **值类型 `struct{}`**：当前框架以**条目数（定容条数）**建模驱逐，与 `Cache[int64, struct{}]` 对应；若需模拟 **按字节预算**、不等大 value、代价敏感淘汰，可扩展为带权 value 或单独一层「逻辑字节」接口，属于后续增强方向。
+- **锁与并发**：`examples` 里多为单锁实现；大 `workers` 时吞吐常受锁争用限制。要验证「高并发结构」可自己在 `playground` 里做分片等变体。
+- **值类型 `struct{}`**：当前按**条目数**定容；若要按字节或代价建模，可在 playground 里扩展自己的类型与驱动适配层。
 
-## 模块路径
+## go.mod
 
-`go.mod` 中为 `github.com/cachespec/cachelab`，发布时可改为你自己的 module 路径并替换 import。
+`go.mod` 里的 module 路径用于**本仓库内部 import**；仅在本机或团队内当 playground 用时，不必关心「对外发布」。
