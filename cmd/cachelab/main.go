@@ -9,7 +9,7 @@ import (
 	"github.com/cachespec/cachelab/bench"
 	"github.com/cachespec/cachelab/workload"
 
-	_ "github.com/cachespec/cachelab/impl" // 注册 lru、random 等 IntCacheProvider
+	_ "github.com/cachespec/cachelab/examples" // 注册内置示例缓存（lru、fifo 等）
 )
 
 func main() {
@@ -24,7 +24,7 @@ func main() {
 		zipfS    = flag.Float64("zipf-s", 0, "Zipf 指数 s；0 表示默认 1.2")
 		burstHot = flag.Float64("burst-hot", 0.25, "burst：热区占键空间比例")
 		burstSw  = flag.Int64("burst-switch", 10_000, "burst：每 N 次访问切换热/冷相位")
-		cacheID  = flag.String("cache", "lru", "内置缓存名（由 impl 包 init 注册，如 lru、random）")
+		cacheID  = flag.String("cache", "lru", "缓存名（由已导入包 init 中 RegisterIntCache 注册，默认见 examples 包）")
 		workers  = flag.Int("workers", 0, "并发 goroutine 数；0=GOMAXPROCS；1=单线程严格序列（可复现）")
 		jsonOut  = flag.Bool("json", false, "输出 JSON 而非文本表")
 	)

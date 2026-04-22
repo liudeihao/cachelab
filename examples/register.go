@@ -1,4 +1,4 @@
-package impl
+package examples
 
 import (
 	"github.com/cachespec/cachelab/bench"

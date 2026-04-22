@@ -6,7 +6,7 @@ import (
 
 	"github.com/cachespec/cachelab/bench"
 	"github.com/cachespec/cachelab/cache"
-	"github.com/cachespec/cachelab/impl"
+	"github.com/cachespec/cachelab/examples"
 	"github.com/cachespec/cachelab/workload"
 )
 
@@ -26,13 +26,13 @@ func TestRunZipfLRUBetterThanRandom(t *testing.T) {
 	}
 
 	lruRes, err := bench.Run(wcfg, rcfg, func(capacity int, seed int64) cache.Cache[int64, struct{}] {
-		return impl.NewLRU(capacity)
+		return examples.NewLRU(capacity)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	rndRes, err := bench.Run(wcfg, rcfg, func(capacity int, seed int64) cache.Cache[int64, struct{}] {
-		return impl.NewRandomEvictSeeded(capacity, seed)
+		return examples.NewRandomEvictSeeded(capacity, seed)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestRunWriteOnlyNoGets(t *testing.T) {
 		Workers:   1,
 	}
 	res, err := bench.Run(wcfg, rcfg, func(capacity int, _ int64) cache.Cache[int64, struct{}] {
-		return impl.NewLRU(capacity)
+		return examples.NewLRU(capacity)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestRunConcurrentNoPanic(t *testing.T) {
 		Workers:   n,
 	}
 	_, err := bench.Run(wcfg, rcfg, func(capacity int, _ int64) cache.Cache[int64, struct{}] {
-		return impl.NewLRU(capacity)
+		return examples.NewLRU(capacity)
 	})
 	if err != nil {
 		t.Fatal(err)
