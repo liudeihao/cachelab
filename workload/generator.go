@@ -5,7 +5,7 @@ import (
 	"math/rand"
 )
 
-// OpKind is either a read-like Get or a write-like Set.
+// OpKind 表示读类 Get 或写类 Set。
 type OpKind int
 
 const (
@@ -13,13 +13,13 @@ const (
 	OpSet
 )
 
-// Op is one cache access the driver will apply.
+// Op 表示驱动将对缓存执行的一次访问。
 type Op struct {
 	Kind OpKind
 	Key  int64
 }
 
-// Generator yields a reproducible stream of Ops from Config.
+// Generator 根据 Config 产生可复现的 Op 序列。
 type Generator struct {
 	cfg       Config
 	rng       *rand.Rand
@@ -28,7 +28,7 @@ type Generator struct {
 	readRatio float64
 }
 
-// NewGenerator builds a generator. readRatio is the probability each op is a Get in (0,1].
+// NewGenerator 构造生成器。readRatio 为每次操作是 Get 的概率，范围 (0,1]。
 func NewGenerator(cfg Config, readRatio float64) (*Generator, error) {
 	cc := cfg
 	if cc.Kind == Zipf && cc.ZipfS == 0 {
@@ -38,7 +38,7 @@ func NewGenerator(cfg Config, readRatio float64) (*Generator, error) {
 		return nil, err
 	}
 	if readRatio <= 0 || readRatio > 1 {
-		return nil, fmt.Errorf("workload: readRatio must be in (0,1], got %v", readRatio)
+		return nil, fmt.Errorf("workload: readRatio 须在 (0,1] 内，得到 %v", readRatio)
 	}
 	rng := rand.New(rand.NewSource(cc.Seed))
 	g := &Generator{cfg: cc, rng: rng, readRatio: readRatio}
@@ -66,13 +66,13 @@ func NewGenerator(cfg Config, readRatio float64) (*Generator, error) {
 			return coldLo + rng.Int63n(span)
 		}
 	default:
-		return nil, fmt.Errorf("workload: unsupported Kind %q", cc.Kind)
+		return nil, fmt.Errorf("workload: 不支持的 Kind %q", cc.Kind)
 	}
 
 	return g, nil
 }
 
-// Next returns the op at sequence index i (0-based). The driver calls this in order.
+// Next 返回序列下标 i（从 0 起）对应的操作。驱动须按 i 递增顺序调用以复现同一轨迹。
 func (g *Generator) Next(i int64) Op {
 	g.opIdx = i
 	k := g.nextKey()

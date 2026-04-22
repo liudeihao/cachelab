@@ -7,7 +7,7 @@ import (
 	"github.com/cachespec/cachelab/cache"
 )
 
-// LRU is a small thread-safe LRU over int64 keys and empty values.
+// LRU 为基于 int64 键、空值 struct{} 的小型线程安全 LRU。
 type LRU struct {
 	cap int
 	mu  sync.Mutex
@@ -19,7 +19,7 @@ type lruEntry struct {
 	key int64
 }
 
-// NewLRU returns an LRU cache with at most cap entries.
+// NewLRU 返回最多容纳 cap 条的 LRU；cap<=0 时按 1 处理。
 func NewLRU(cap int) cache.Cache[int64, struct{}] {
 	if cap <= 0 {
 		cap = 1
