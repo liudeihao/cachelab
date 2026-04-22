@@ -17,6 +17,10 @@
       "args": ["-workload", "zipf", "-cache", "random", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
     },
     {
+      "name": "zipf-w1-directmap",
+      "args": ["-workload", "zipf", "-cache", "directmap", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
+    },
+    {
       "name": "uniform-w1-lru",
       "args": ["-workload", "uniform", "-cache", "lru", "-workers", "1", "-ops", "200000", "-warmup", "40000", "-json"]
     },

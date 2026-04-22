@@ -8,12 +8,14 @@ import (
 
 	"github.com/cachespec/cachelab/bench"
 	"github.com/cachespec/cachelab/examples"
+	"github.com/cachespec/cachelab/playground/directmap"
 	"github.com/cachespec/cachelab/workload"
 )
 
 func main() {
 	examples.RegisterAll()
-	// 在此追加 playground 包的 Register()，例如：mylru.Register()
+	directmap.Register()
+	// 在此追加你自己的 playground 子包 Register()，例如：mylru.Register()
 
 	var (
 		wlKind   = flag.String("workload", "zipf", "负载类型：uniform | zipf | burst")

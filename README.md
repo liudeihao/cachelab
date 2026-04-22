@@ -24,6 +24,8 @@ go run ./cmd/cachelab -read 0 -workload uniform -cache lru
 3. 打开 **`cmd/cachelab/main.go`**：先 `import "…/playground/mylru"`，在 **`examples.RegisterAll()` 之后**调用 **`mylru.Register()`**（与内置示例同一套「显式注册」约定）。
 4. 运行：`go run ./cmd/cachelab -cache mylru -workload zipf`。
 
+仓库已在 **`playground/directmap`** 提供一个示例（直接映射缓存），并在 `cmd/cachelab/main.go` 里调用了 `directmap.Register()`，可直接：`go run ./cmd/cachelab -cache directmap -workload zipf`。
+
 不想走 CLI 时，也可以在任意 `main` 或测试里直接构造 `bench.IntCacheProvider` 调用 `bench.Run`（见下文）。
 
 ## 批量实验（固化跑批）
@@ -76,7 +78,7 @@ res, err := bench.Run(wcfg, rcfg, provider)
 - `workload/` — 合成负载
 - `bench/` — 驱动、指标、`RegisterIntCache`
 - `examples/` — 仓库维护的对照实现（勿混入个人实验）
-- `playground/` — **你的实验代码**（子包 + 注册）
+- `playground/` — **你的实验代码**（子包 + 注册；内含示例 `directmap`）
 - `cmd/cachelab` — 命令行
 - `cmd/expbatch` — 批量跑配置
 - `experiments/` — 实验列表 JSON
