@@ -2,7 +2,7 @@
 
 体量很小的 **Go 内存缓存压测与学习** 工具：在统一的 `Cache` 接口后接入**你自己的实现**，用 **uniform / Zipf / burst** 等合成负载观察命中率、吞吐与延迟；内置 **LRU**、**随机淘汰** 作为参考实现。
 
-默认按 **`GOMAXPROCS` 路数的 goroutine** 对**同一缓存实例**并发 `Get`/`Set`，以覆盖多核争用；若需要与论文或单线程轨迹逐位对齐，请使用 **`-workers 1`**。
+默认按 `**GOMAXPROCS` 路数的 goroutine** 对**同一缓存实例**并发 `Get`/`Set`，以覆盖多核争用；若需要与论文或单线程轨迹逐位对齐，请使用 `**-workers 1`**。
 
 ## 快速开始
 
@@ -45,7 +45,7 @@ res, err := bench.Run(wcfg, rcfg, factory)
 
 - **Zipf** 会按 `keyspace` 建一张累积分布表；键空间极大时内存占用明显，适合中小规模实验。
 - **命中率**只统计**正式测量阶段**的 Get；预热单独给出计数。
-- **`Workers`**：`0` → `runtime.GOMAXPROCS(0)`；`1` → 单 goroutine 全局一条操作序列；`>1` → 多 worker 共享缓存，每 worker 使用派生 `Seed` 的独立随机流，全局访问交错，命中率一般不再与 `-workers 1` 逐位相同。**Burst** 在并发模式下按**各 worker 本地序号**切换相位。
+- `**Workers`**：`0` → `runtime.GOMAXPROCS(0)`；`1` → 单 goroutine 全局一条操作序列；`>1` → 多 worker 共享缓存，每 worker 使用派生 `Seed` 的独立随机流，全局访问交错，命中率一般不再与 `-workers 1` 逐位相同。Burst 在并发模式下按**各 worker 本地序号**切换相位。
 
 ## 模块路径
 
