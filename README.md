@@ -2,7 +2,7 @@
 
 这是一个 **playground（实验场）**：开发者在本仓库里**实现自己的缓存**，用统一的负载与指标**验证想法**（命中率、吞吐、不同淘汰策略对比等）。代码按包划分（`cache` / `workload` / `bench`…）只是为了结构清晰，**并不要求**你把本项目当成对外发布的 Go 库来依赖；默认用法就是：**克隆 → 在 `playground/` 里写代码 → 跑 `cmd/cachelab` 或批量实验**。
 
-**仓库自带的教学对照实现**在 **`examples/`**（包名 `examples`），`init` 里注册了：`lru`、`fifo`、`clock`、`random`，方便你对照学习，**不是你的作业区**。
+**仓库自带的教学对照实现**在 **`examples/`**（包名 `examples`）。`cmd/cachelab` 在启动时调用 **`examples.RegisterAll()`**，注册名：`lru`、`fifo`、`clock`、`random`，方便你对照学习，**不是你的作业区**。
 
 默认按 **GOMAXPROCS 路数的 goroutine** 对**同一缓存实例**并发 `Get`/`Set`；若要与单线程轨迹逐位对齐，请使用 **`-workers 1`**。
 
@@ -20,11 +20,8 @@ go run ./cmd/cachelab -read 0 -workload uniform -cache lru
 ## 我的缓存写在哪？（本仓库内）
 
 1. 在 **`playground/` 下新建子目录**，例如 `playground/mylru`，包名自定（如 `package mylru`）。
-2. 实现 `cache.Cache[int64, struct{}]`，在 **`init()`** 里调用 `bench.RegisterIntCache("mylru", func(cap int, seed int64) cache.Cache[int64, struct{}] { return New(...) })`。
-3. 打开 **`cmd/cachelab/main.go`**，增加空白导入（路径与 module 一致，见 `go.mod` 第一行），例如：
-   ```go
-   _ "github.com/cachespec/cachelab/playground/mylru"
-   ```
+2. 实现 `cache.Cache[int64, struct{}]`，并提供 **`Register()`**（或同名显式函数），在函数体内调用 `bench.RegisterIntCache("mylru", provider)`。
+3. 打开 **`cmd/cachelab/main.go`**：先 `import "…/playground/mylru"`，在 **`examples.RegisterAll()` 之后**调用 **`mylru.Register()`**（与内置示例同一套「显式注册」约定）。
 4. 运行：`go run ./cmd/cachelab -cache mylru -workload zipf`。
 
 不想走 CLI 时，也可以在任意 `main` 或测试里直接构造 `bench.IntCacheProvider` 调用 `bench.Run`（见下文）。
@@ -66,13 +63,12 @@ res, err := bench.Run(wcfg, rcfg, provider)
 
 ### 按名注册（给 `-cache` 用）
 
-在包的 `init` 里 `bench.RegisterIntCache("名称", provider)`。本仓库默认已在 `cmd/cachelab` 里空白导入了 **`examples`**，所以内置名字可直接用：
+推荐 **显式调用**（init 副作用不易读、也难控制顺序）：
 
-```go
-import _ "github.com/cachespec/cachelab/examples"
-```
+- 内置示例：`examples.RegisterAll()`（在 `cmd/cachelab/main.go` 开头已调用）。
+- 你的实现：在子包写 `Register()`，在 `main` 里 `examples.RegisterAll()` 之后调用 `yours.Register()`。
 
-你自己的实现放在 **`playground/子目录`** 并同样空白导入即可，无需再写一大段 switch。
+每个进程内 **`RegisterIntCache` 对同名只能注册一次**（重复会 panic）。
 
 ## 目录说明
 
